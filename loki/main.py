@@ -20,8 +20,23 @@ DIM, CYAN, YELLOW, RESET = "\033[2m", "\033[36m", "\033[33m", "\033[0m"
 def confirm_in_terminal(name: str, args: dict) -> bool:
     """Human-in-the-loop check. Always typed, even in voice mode, so a
     misheard word can never approve a dangerous action."""
-    print(f"\n{YELLOW}LOKI wants to run {name} with {args}{RESET}")
+    print(f"\n{YELLOW}LOKI wants to run {name}:{RESET}")
+    print(format_action(args))
     return input("Allow? [y/N] ").strip().lower() in {"y", "yes"}
+
+
+def format_action(args: dict) -> str:
+    """Show every argument in full, one per line, so you see exactly what will happen
+    (e.g. the precise recipient address and the whole email body)."""
+    lines = []
+    for key, value in args.items():
+        text = str(value)
+        if "\n" in text:
+            text = "\n".join("      " + line for line in text.splitlines())
+            lines.append(f"  {key}:\n{text}")
+        else:
+            lines.append(f"  {key}: {text}")
+    return "\n".join(lines)
 
 
 def show_event(kind: str, text: str) -> None:

@@ -157,3 +157,11 @@ def test_trim_history_keeps_system_prompt_and_starts_at_user(monkeypatch):
     assert a.history[1]["role"] == "user"
     assert sum(len(m["content"]) for m in a.history[1:]) <= 100
     assert a.history[-1]["content"] == "a" * 10  # newest turn survives
+
+
+def test_confirmation_shows_every_argument_in_full():
+    from loki.main import format_action
+
+    shown = format_action({"to": "bharath@example.com", "subject": "Hi", "body": "Line one\nLine two"})
+    assert "to: bharath@example.com" in shown
+    assert "Line one" in shown and "Line two" in shown
