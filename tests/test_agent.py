@@ -165,3 +165,11 @@ def test_confirmation_shows_every_argument_in_full():
     shown = format_action({"to": "bharath@example.com", "subject": "Hi", "body": "Line one\nLine two"})
     assert "to: bharath@example.com" in shown
     assert "Line one" in shown and "Line two" in shown
+
+
+def test_system_prompt_covers_email_rules():
+    from loki.agent import SYSTEM_PROMPT
+
+    assert "create_draft" in SYSTEM_PROMPT
+    assert "Never guess" in SYSTEM_PROMPT
+    assert "according to" in SYSTEM_PROMPT
