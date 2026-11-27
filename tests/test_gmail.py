@@ -158,3 +158,8 @@ def test_token_missing_raises_not_connected(tmp_path, monkeypatch):
     monkeypatch.setattr(google_auth.settings, "google_dir", tmp_path)
     with pytest.raises(google_auth.GoogleNotConnected):
         google_auth.load_credentials()
+
+
+def test_clean_text_removes_entities_and_invisible_padding():
+    raw = "It&#39;s time to activate ͏ ͏ ͏ ​ your account"
+    assert gmail.clean_text(raw) == "It's time to activate your account"

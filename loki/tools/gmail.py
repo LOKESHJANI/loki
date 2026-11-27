@@ -7,7 +7,9 @@ sending always needs your typed confirmation with the exact recipient shown.
 from __future__ import annotations
 
 import base64
+import html
 import re
+import unicodedata
 
 from ..google_auth import GoogleNotConnected, load_credentials
 from .registry import tool
@@ -25,6 +27,15 @@ def get_service():
 
         _service = build("gmail", "v1", credentials=load_credentials(), cache_discovery=False)
     return _service
+
+
+def clean_text(text: str) -> str:
+    """Decode HTML entities (&#39; -> ') and drop invisible padding characters that
+    newsletters stuff into previews, then collapse whitespace. Saves the model's
+    context for real words."""
+    text = unicodedata.normalize("NFC", html.unescape(text or ""))  # keep accents like é intact
+    text = "".join(ch for ch in text if unicodedata.category(ch) not in {"Mn", "Cf"} or ch in "\n")
+    return " ".join(text.split())
 
 
 def _headers(payload: dict) -> dict:
@@ -84,7 +95,7 @@ def search_emails(query: str, max_results: int = 5) -> str:
         h = _headers(msg.get("payload", {}))
         lines.append(
             f"{i}. id={msg_id}\n   From: {h.get('from', '?')}\n   Subject: {h.get('subject', '(no subject)')}\n"
-            f"   Date: {h.get('date', '?')}\n   Preview: {msg.get('snippet', '')[:200]}"
+            f"   Date: {h.get('date', '?')}\n   Preview: {clean_text(msg.get('snippet', ''))[:200]}"
         )
     return _untrusted("\n".join(lines))
 
@@ -100,7 +111,7 @@ def read_email(message_id: str) -> str:
     msg = get_service().users().messages().get(userId="me", id=message_id, format="full").execute()
     payload = msg.get("payload", {})
     h = _headers(payload)
-    body = _plain_text(payload).strip() or msg.get("snippet", "")
+    body = _plain_text(payload).strip() or clean_text(msg.get("snippet", ""))
     if len(body) > MAX_BODY_CHARS:
         body = body[:MAX_BODY_CHARS] + f"\n...[truncated, {len(body)} characters total]"
     return _untrusted(
