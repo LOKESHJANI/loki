@@ -60,6 +60,9 @@ The first voice run downloads the Whisper model (~150 MB), and macOS will ask fo
 
 Configuration is in environment variables; see `.env.example`.
 
+### Gmail (optional)
+LOKI can search, read, draft and send Gmail through Google's official API. It's a one-time, 10-minute setup: see [`docs/SETUP_GMAIL.md`](docs/SETUP_GMAIL.md).
+
 ## Developing in VS Code
 
 1. `File → Open Folder…` → `loki`. Accept the "install recommended extensions" prompt.
@@ -82,6 +85,9 @@ Voice mode: macOS must allow **Visual Studio Code** under System Settings → Pr
 | `run_shell_command` | 1 | **Yes** |
 | `web_search` | 2 | No |
 | `read_webpage` | 2 | No (public sites only) |
+| `search_emails`, `read_email` | 3 | No (read-only) |
+| `create_draft` | 3 | No (saved to Drafts, never sent) |
+| `send_email` | 3 | **Yes**, shows exact To, Subject and Body |
 
 ```
 you:  "Who is the current Chief Minister of Tamil Nadu?"
@@ -99,7 +105,7 @@ The tests use a fake brain, so they run in milliseconds without Ollama or a micr
 
 ## Roadmap
 
-See [`docs/ROADMAP.md`](docs/ROADMAP.md). Next up: Gmail, long-term memory, wake word and a web dashboard.
+See [`docs/ROADMAP.md`](docs/ROADMAP.md). Next up: long-term memory, wake word and a web dashboard.
 
 ## Learn how it works
 

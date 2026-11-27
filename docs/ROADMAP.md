@@ -6,7 +6,7 @@ Each phase is its own commit or PR, so the Git history shows the project growing
 |---|---|---|
 | ✅ 1 | Core agent loop, file and system tools, sandbox, confirmations, push-to-talk voice | LLM tool calling, ReAct, adapters, testing with fakes |
 | ✅ 2 | **Web**: search the web, read pages; untrusted-content markers, SSRF guard, context-window trimming | Web scraping, prompt injection, SSRF, context management |
-| 3 | **Gmail and Calendar**: read, search, draft (send only after confirmation) | OAuth 2.0, Google APIs, least-privilege scopes |
+| ✅ 3 | **Gmail**: search, read, draft; send only after typed confirmation (Calendar later) | OAuth 2.0, Google APIs, least-privilege scopes |
 | 4 | **Memory**: remembers facts about you and past tasks (SQLite + embeddings) | RAG, vector search, embeddings |
 | 5 | **Wake word** "Hey LOKI", streaming replies | Audio streams, wake-word models (openWakeWord) |
 | 6 | **Web dashboard**: chat UI, live tool log, approve/deny buttons (FastAPI + WebSocket) | Async Python, WebSockets, frontend |
