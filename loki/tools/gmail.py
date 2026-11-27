@@ -12,8 +12,8 @@ import re
 import unicodedata
 
 from ..google_auth import GoogleNotConnected, load_credentials
+from ..safety import untrusted
 from .registry import tool
-from .web import _untrusted
 
 MAX_BODY_CHARS = 3000
 _service = None
@@ -97,7 +97,7 @@ def search_emails(query: str, max_results: int = 5) -> str:
             f"{i}. id={msg_id}\n   From: {h.get('from', '?')}\n   Subject: {h.get('subject', '(no subject)')}\n"
             f"   Date: {h.get('date', '?')}\n   Preview: {clean_text(msg.get('snippet', ''))[:200]}"
         )
-    return _untrusted("\n".join(lines))
+    return untrusted("\n".join(lines))
 
 
 @tool()
@@ -114,7 +114,7 @@ def read_email(message_id: str) -> str:
     body = _plain_text(payload).strip() or clean_text(msg.get("snippet", ""))
     if len(body) > MAX_BODY_CHARS:
         body = body[:MAX_BODY_CHARS] + f"\n...[truncated, {len(body)} characters total]"
-    return _untrusted(
+    return untrusted(
         f"From: {h.get('from', '?')}\nTo: {h.get('to', '?')}\nSubject: {h.get('subject', '')}\n"
         f"Date: {h.get('date', '?')}\n\n{body}"
     )

@@ -117,7 +117,7 @@ def test_system_prompt_covers_web_rules():
     from loki.agent import SYSTEM_PROMPT
 
     assert "web_search" in SYSTEM_PROMPT and "read_webpage" in SYSTEM_PROMPT
-    assert "UNTRUSTED WEB CONTENT" in SYSTEM_PROMPT
+    assert "UNTRUSTED EXTERNAL CONTENT" in SYSTEM_PROMPT
     assert "CANNOT" in SYSTEM_PROMPT
 
 

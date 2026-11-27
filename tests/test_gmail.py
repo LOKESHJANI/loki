@@ -8,7 +8,7 @@ import pytest
 from loki import google_auth
 from loki.agent import Agent
 from loki.tools import gmail
-from loki.tools.web import UNTRUSTED_START
+from loki.safety import UNTRUSTED_START
 
 
 def b64(text: str) -> str:
