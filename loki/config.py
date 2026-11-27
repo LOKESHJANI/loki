@@ -57,6 +57,11 @@ class Settings:
     # Browser used by open_url when none is named ("" = system default browser)
     browser: str = field(default_factory=lambda: os.getenv("LOKI_BROWSER", ""))
 
+    # Where Google sign-in files live. Outside the repo so they can never be pushed to GitHub.
+    google_dir: Path = field(
+        default_factory=lambda: Path(os.getenv("LOKI_GOOGLE_DIR", "~/.config/loki")).expanduser()
+    )
+
     # Agent loop guard: max think->act cycles per request.
     max_steps: int = field(default_factory=lambda: int(os.getenv("LOKI_MAX_STEPS", "8")))
 
