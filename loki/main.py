@@ -85,7 +85,10 @@ def main() -> None:
         started = time.perf_counter()
         try:
             answer = agent.ask(user_text)
-        except Exception as e:  # e.g. Ollama not running
+        except KeyboardInterrupt:  # Ctrl+C cancels this request, not LOKI
+            print(f"{YELLOW}  (cancelled){RESET}\n")
+            continue
+        except Exception as e:  # e.g. Ollama not running or timed out
             answer = f"I couldn't reach my brain ({type(e).__name__}: {e}). Is Ollama running?"
         print(f"{CYAN}loki:{RESET} {answer} {DIM}({time.perf_counter() - started:.1f}s){RESET}\n")
         if not args.quiet:
