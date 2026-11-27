@@ -7,6 +7,7 @@ sending always needs your typed confirmation with the exact recipient shown.
 from __future__ import annotations
 
 import base64
+import re
 
 from ..google_auth import GoogleNotConnected, load_credentials
 from .registry import tool
@@ -106,3 +107,64 @@ def read_email(message_id: str) -> str:
         f"From: {h.get('from', '?')}\nTo: {h.get('to', '?')}\nSubject: {h.get('subject', '')}\n"
         f"Date: {h.get('date', '?')}\n\n{body}"
     )
+
+
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+
+
+def _build_raw(to: str, subject: str, body: str) -> str:
+    from email.message import EmailMessage
+
+    msg = EmailMessage()
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg.set_content(body)
+    return base64.urlsafe_b64encode(msg.as_bytes()).decode()
+
+
+def _check_address(to: str) -> str | None:
+    to = to.strip()
+    if not EMAIL_RE.match(to):
+        return (
+            f"'{to}' is not a valid email address. Ask the user to type the exact address; "
+            "do not guess or 'correct' it."
+        )
+    return None
+
+
+@tool()
+@_gmail_errors
+def create_draft(to: str, subject: str, body: str) -> str:
+    """Save an email as a Gmail draft (NOT sent). The user reviews and sends it from Gmail. Prefer this over send_email.
+
+    Args:
+        to: Recipient email address exactly as the user gave it, e.g. "name@gmail.com".
+        subject: Email subject line.
+        body: Full plain-text email body.
+    """
+    if error := _check_address(to):
+        return error
+    draft = (
+        get_service()
+        .users()
+        .drafts()
+        .create(userId="me", body={"message": {"raw": _build_raw(to.strip(), subject, body)}})
+        .execute()
+    )
+    return f"Draft saved in Gmail (id {draft.get('id')}) to {to.strip()} with subject '{subject}'. It has NOT been sent."
+
+
+@tool(dangerous=True)
+@_gmail_errors
+def send_email(to: str, subject: str, body: str) -> str:
+    """Send an email immediately. Requires the user's typed confirmation. Only use when the user explicitly asks to send.
+
+    Args:
+        to: Recipient email address exactly as the user gave it, e.g. "name@gmail.com".
+        subject: Email subject line.
+        body: Full plain-text email body.
+    """
+    if error := _check_address(to):
+        return error
+    sent = get_service().users().messages().send(userId="me", body={"raw": _build_raw(to.strip(), subject, body)}).execute()
+    return f"Email sent to {to.strip()} (message id {sent.get('id')})."
