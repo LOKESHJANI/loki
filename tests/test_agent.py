@@ -173,3 +173,24 @@ def test_system_prompt_covers_email_rules():
     assert "create_draft" in SYSTEM_PROMPT
     assert "Never guess" in SYSTEM_PROMPT
     assert "according to" in SYSTEM_PROMPT
+
+
+def test_empty_reply_gets_one_nudge_then_succeeds():
+    from loki.agent import EMPTY_REPLY_NUDGE
+
+    brain = FakeBrain([reply(""), reply(calls=[{"name": "get_datetime", "arguments": {}}]), reply("It's noon.")])
+    agent = Agent(brain, confirm=lambda *_: True)
+    assert agent.ask("time?") == "It's noon."
+    assert brain.seen[1][-1]["content"] == EMPTY_REPLY_NUDGE
+    assert not any(m["role"] == "assistant" and not m["content"] and not m["tool_calls"] for m in agent.history)
+
+
+def test_two_empty_replies_give_a_polite_answer():
+    agent = Agent(FakeBrain([reply(""), reply("   ")]), confirm=lambda *_: True)
+    assert "rephrase" in agent.ask("???")
+
+
+def test_prompt_maps_unread_to_gmail_query():
+    from loki.agent import SYSTEM_PROMPT
+
+    assert '"is:unread"' in SYSTEM_PROMPT
