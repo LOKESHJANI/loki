@@ -45,11 +45,32 @@ def show_event(kind: str, text: str) -> None:
     print(f"{DIM}  {prefix} {text}{RESET}")
 
 
+def wake_turn(listener, speaker) -> str:
+    """Wait for 'Hey LOKI', then get the command (same breath, or after a chime)."""
+    print(f"{DIM}[waiting for 'Hey {settings.wake_word.upper()}']{RESET}")
+    try:
+        command = listener.listen_for_wake(settings.wake_word)
+        if not command:
+            speaker.chime()
+            print(f"{DIM}listening...{RESET}")
+            command = listener.listen()
+    except KeyboardInterrupt:
+        raise
+    except Exception as e:  # mic glitches shouldn't kill LOKI
+        print(f"{YELLOW}Microphone error ({e}). Type your message instead.{RESET}")
+        return input("you: ")
+    print(f"you: {command}")
+    return command
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="LOKI personal AI agent")
     parser.add_argument("--text", action="store_true", help="type instead of using the microphone")
     parser.add_argument("--quiet", action="store_true", help="don't speak replies aloud")
+    parser.add_argument("--wake", action="store_true", help=f"hands-free: say 'Hey {settings.wake_word.upper()}' to talk")
     args = parser.parse_args()
+    if args.wake and args.text:
+        parser.error("--wake needs the microphone; don't combine it with --text")
 
     agent = Agent(
         brain=OllamaBrain(settings.model, settings.ollama_host, keep_alive=settings.keep_alive),
@@ -67,15 +88,20 @@ def main() -> None:
         from .voice.listen import Listener
 
         print(f"{DIM}Loading speech model ({settings.whisper_model})...{RESET}")
-        listener = Listener(settings.whisper_model, device=settings.whisper_device)
+        listener = Listener(settings.whisper_model, device=settings.whisper_device, hotwords=settings.wake_word.upper())
 
-    print(f"{CYAN}LOKI online.{RESET} Model: {settings.model}. Say or type 'goodbye' to exit.\n")
+    print(f"{CYAN}LOKI online.{RESET} Model: {settings.model}. Say or type 'goodbye' to exit.")
+    if args.wake:
+        print(f"{DIM}Hands-free mode: say 'Hey {settings.wake_word.upper()}'. Ctrl+C to quit.{RESET}")
+    print()
     if not args.quiet:
         speaker.say("LOKI online.")
 
     while True:
         try:
-            if listener:
+            if args.wake:
+                user_text = wake_turn(listener, speaker)
+            elif listener:
                 typed = input(f"{DIM}[press Enter and speak, or type a message]{RESET} ")
                 if typed.strip():
                     user_text = typed

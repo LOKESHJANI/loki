@@ -52,6 +52,7 @@ class Settings:
     # Voice
     voice: str = field(default_factory=lambda: os.getenv("LOKI_VOICE", "Daniel"))  # macOS `say -v ?` lists voices
     whisper_model: str = field(default_factory=lambda: os.getenv("LOKI_WHISPER_MODEL", "base.en"))
+    wake_word: str = field(default_factory=lambda: os.getenv("LOKI_WAKE_WORD", "loki"))
     whisper_device: str = field(default_factory=lambda: os.getenv("LOKI_WHISPER_DEVICE", "cpu"))  # "mps" = Apple GPU (experimental)
 
     # Browser used by open_url when none is named ("" = system default browser)

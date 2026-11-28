@@ -11,6 +11,11 @@ class Speaker:
         self.voice = voice
         self.enabled = platform.system() == "Darwin" and shutil.which("say") is not None
 
+    def chime(self) -> None:
+        """Short sound meaning 'I'm listening'."""
+        if self.enabled:
+            subprocess.run(["afplay", "/System/Library/Sounds/Tink.aiff"], check=False)
+
     def say(self, text: str) -> None:
         if not text:
             return

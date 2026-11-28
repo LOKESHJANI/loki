@@ -84,3 +84,38 @@ def test_listen_for_wake_ignores_other_speech(monkeypatch):
     monkeypatch.setattr(lis, "record", lambda **kw: np.ones(10, np.float32), raising=False)
     monkeypatch.setattr(lis, "transcribe", lambda audio: next(heard), raising=False)
     assert Listener.listen_for_wake(lis) == "what time is it"
+
+
+class FakeSpeaker:
+    def __init__(self):
+        self.chimes = 0
+
+    def chime(self):
+        self.chimes += 1
+
+
+class FakeListener:
+    def __init__(self, wake_command, follow_up=""):
+        self.wake_command, self.follow_up = wake_command, follow_up
+
+    def listen_for_wake(self, wake_word):
+        return self.wake_command
+
+    def listen(self):
+        return self.follow_up
+
+
+def test_wake_turn_uses_command_from_same_breath():
+    from loki.main import wake_turn
+
+    speaker = FakeSpeaker()
+    assert wake_turn(FakeListener("what time is it"), speaker) == "what time is it"
+    assert speaker.chimes == 0
+
+
+def test_wake_turn_chimes_then_listens():
+    from loki.main import wake_turn
+
+    speaker = FakeSpeaker()
+    assert wake_turn(FakeListener("", follow_up="open Safari"), speaker) == "open Safari"
+    assert speaker.chimes == 1
