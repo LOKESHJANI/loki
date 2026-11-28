@@ -62,6 +62,12 @@ class Settings:
         default_factory=lambda: Path(os.getenv("LOKI_GOOGLE_DIR", "~/.config/loki")).expanduser()
     )
 
+    # Long-term memory (Phase 4)
+    memory_path: Path = field(
+        default_factory=lambda: Path(os.getenv("LOKI_MEMORY_PATH", "~/.config/loki/memory.db")).expanduser()
+    )
+    embed_model: str = field(default_factory=lambda: os.getenv("LOKI_EMBED_MODEL", "nomic-embed-text"))
+
     # Agent loop guard: max think->act cycles per request.
     max_steps: int = field(default_factory=lambda: int(os.getenv("LOKI_MAX_STEPS", "8")))
 
