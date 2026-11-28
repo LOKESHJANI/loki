@@ -237,7 +237,28 @@ Design details worth mentioning:
 
 ---
 
+## 12. Wake word: "Hey LOKI" (`loki/voice/wake.py`) - Phase 5
+
+**How real assistants do it.** Siri and Alexa run a tiny dedicated *wake-word model* all the time (often on a low-power chip). It only answers "was that the wake word?", so it costs almost nothing. Libraries like openWakeWord and Porcupine offer this, but with fixed phrases ("Hey Jarvis", "Alexa"); a custom "Hey LOKI" means training your own model.
+
+**What LOKI does instead.** It reuses the Whisper model it already has:
+1. The mic stays open. `record(max_wait=None)` waits for sound louder than a threshold, keeping only a 0.3 s **pre-roll** so the first syllable isn't clipped and hours of silence don't pile up in memory.
+2. Each short utterance is transcribed. Whisper is primed with `hotwords="LOKI"` so it spells the name right more often.
+3. `match_wake()` checks if the text *starts* with the wake word (after "hey"/"okay"). "The movie Loki was great" doesn't count.
+4. "Hey LOKI, what time is it?" runs straight away; plain "Hey LOKI" plays a chime and listens for the command.
+
+**Fuzzy matching by sound.** Whisper writes the same name many ways: "Loki", "Lokey", "Loky", "low key". Plain spelling similarity is a bad fit: "look" and "lock" score as high as "loky". So words are turned into a rough **sound key** first ("lowkey" → "loki", "lokey" → "loki", "lucky" → "luki") and compared exactly. The tests list both what must wake LOKI and what must not.
+
+**The trade-off.** Transcribing every utterance near your Mac uses far more CPU than a dedicated wake-word model, and every nearby conversation is processed (locally, never uploaded). For a personal project it gives a custom name with zero training and no new download. At product scale you'd switch to a trained wake-word model, which is a fair answer when asked "what would you change?"
+
+**Safety stays the same.** Approvals are still typed. Hands-free makes it easier to *ask*, not easier to *approve*.
+
+> **Say it in an interview:** "Hands-free mode reuses the local Whisper model as a wake-word detector: energy-based voice activity detection with a short pre-roll, transcription biased toward the name, and matching on a simple phonetic key so 'Lokey' or 'low key' wakes it but 'lucky' doesn't. It trades CPU for flexibility; a production version would use a dedicated wake-word model like openWakeWord with a custom-trained phrase."
+
+---
+
 ## Glossary
+
 
 
 | Term | Meaning |
@@ -256,5 +277,7 @@ Design details worth mentioning:
 | Scope | One specific permission an OAuth token grants (e.g. read-only mail) |
 | Embedding | A vector of numbers representing a text's meaning; similar meanings give similar vectors |
 | Cosine similarity | How closely two vectors point the same way; used to compare embeddings |
+| Wake word | A phrase that makes an always-listening assistant start paying attention |
+| Pre-roll | A little audio kept from just before speech is detected, so the start isn't cut off |
 | SSRF | Server-side request forgery; tricking a program into requesting internal addresses |
 | Token | A chunk of text (~4 characters) the model reads; context windows are measured in tokens |

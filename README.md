@@ -55,6 +55,7 @@ pip install -r requirements.txt
 # 3. Run
 python -m loki --text       # typed chat
 python -m loki              # voice: press Enter, speak, pause
+python -m loki --wake       # hands-free: say "Hey LOKI, what time is it?"
 ```
 
 The first voice run downloads the Whisper model (~150 MB), and macOS will ask for microphone permission for your terminal.
@@ -118,7 +119,7 @@ The tests use a fake brain, so they run in milliseconds without Ollama or a micr
 
 ## Roadmap
 
-See [`docs/ROADMAP.md`](docs/ROADMAP.md). Next up: wake word and a web dashboard.
+See [`docs/ROADMAP.md`](docs/ROADMAP.md). Next up: a web dashboard.
 
 ## Learn how it works
 

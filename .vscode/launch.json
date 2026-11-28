@@ -6,7 +6,9 @@
       "type": "debugpy",
       "request": "launch",
       "module": "loki",
-      "args": ["--text"],
+      "args": [
+        "--text"
+      ],
       "console": "integratedTerminal",
       "envFile": "${workspaceFolder}/.env"
     },
@@ -19,11 +21,25 @@
       "envFile": "${workspaceFolder}/.env"
     },
     {
+      "name": "LOKI: hands-free (Hey LOKI)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "loki",
+      "args": [
+        "--wake"
+      ],
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
       "name": "LOKI: text, no speech",
       "type": "debugpy",
       "request": "launch",
       "module": "loki",
-      "args": ["--text", "--quiet"],
+      "args": [
+        "--text",
+        "--quiet"
+      ],
       "console": "integratedTerminal",
       "envFile": "${workspaceFolder}/.env"
     }
