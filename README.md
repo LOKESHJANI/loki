@@ -45,6 +45,7 @@ loki: I found Bharath_Resume_2026.pdf in your Documents folder.
 brew install ollama portaudio
 ollama serve &              # or open the Ollama app
 ollama pull qwen2.5:3b     # 8 GB Mac; use qwen2.5:7b with 16 GB+
+ollama pull nomic-embed-text   # small model for memory search (~270 MB)
 
 # 2. Set up LOKI
 git clone https://github.com/<you>/loki.git && cd loki
@@ -88,6 +89,18 @@ Voice mode: macOS must allow **Visual Studio Code** under System Settings → Pr
 | `search_emails`, `read_email` | 3 | No (read-only) |
 | `create_draft` | 3 | No (saved to Drafts, never sent) |
 | `send_email` | 3 | **Yes**, shows exact To, Subject and Body |
+| `remember_fact`, `recall`, `list_memories` | 4 | No (secrets refused) |
+| `forget_fact` | 4 | **Yes** |
+
+**Memory (Phase 4).** LOKI keeps facts you ask it to remember in a local SQLite database and, before each answer, retrieves the related ones by meaning (embeddings) and gives them to the model, which is retrieval-augmented generation (RAG).
+```
+you:  "Remember that my manager is Sarah"
+  -> remember_fact({'fact': "The user's manager is Sarah"})
+...next day...
+you:  "Who's my boss?"
+  remembered: The user's manager is Sarah
+loki: Your manager is Sarah.
+```
 
 ```
 you:  "Who is the current Chief Minister of Tamil Nadu?"
@@ -105,7 +118,7 @@ The tests use a fake brain, so they run in milliseconds without Ollama or a micr
 
 ## Roadmap
 
-See [`docs/ROADMAP.md`](docs/ROADMAP.md). Next up: long-term memory, wake word and a web dashboard.
+See [`docs/ROADMAP.md`](docs/ROADMAP.md). Next up: wake word and a web dashboard.
 
 ## Learn how it works
 
