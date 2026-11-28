@@ -16,8 +16,11 @@ macOS notes:
 from __future__ import annotations
 
 import queue
+from collections import deque
 
 import numpy as np
+
+from .wake import match_wake
 
 WHISPER_RATE = 16_000  # Whisper expects 16 kHz mono audio
 BLOCK_SECS = 0.1
@@ -35,12 +38,16 @@ def resample(audio: np.ndarray, from_rate: int, to_rate: int = WHISPER_RATE) -> 
 
 
 class Listener:
-    def __init__(self, model_size: str = "base.en", device: str = "cpu", threshold: float = 0.01):
+    def __init__(
+        self, model_size: str = "base.en", device: str = "cpu", threshold: float = 0.01, hotwords: str = "LOKI"
+    ):
         from faster_whisper import WhisperModel
 
         # int8 quantization keeps it fast on a laptop CPU
         self.model = WhisperModel(model_size, device=device, compute_type="int8")
         self.threshold = threshold
+        # Nudges Whisper to spell the assistant's name correctly.
+        self.hotwords = hotwords
         self._queue: queue.Queue[np.ndarray] = queue.Queue()
         self._recording = False
         self._stream = None
@@ -65,36 +72,70 @@ class Listener:
         )
         self._stream.start()
 
-    def record(self, silence_secs: float = 1.2, max_secs: float = 20.0) -> np.ndarray:
+    def record(self, silence_secs: float = 1.2, max_secs: float = 20.0, max_wait: float | None = 10.0) -> np.ndarray:
+        """Record one utterance.
+
+        Waits up to `max_wait` seconds for speech to start (None = wait forever, used
+        for the wake word), then records until `silence_secs` of quiet or `max_secs`
+        of speech. Before speech starts, only a short pre-roll is kept so waiting for
+        hours doesn't fill memory with silence.
+        """
         self._ensure_stream()
         while not self._queue.empty():  # drop anything left from before
             self._queue.get_nowait()
 
-        chunks, silent, heard, elapsed = [], 0.0, False, 0.0
+        preroll: deque[np.ndarray] = deque(maxlen=3)  # ~0.3 s so the first syllable isn't cut
+        chunks: list[np.ndarray] = []
+        heard, silent, waited, spoken = False, 0.0, 0.0, 0.0
         self._recording = True
         try:
-            while elapsed < max_secs:
+            while True:
                 try:
                     data = self._queue.get(timeout=2.0)
                 except queue.Empty:
                     raise RuntimeError("no audio from the microphone")
-                chunks.append(data)
                 secs = data.size / self.rate
-                elapsed += secs
-                if float(np.sqrt(np.mean(data**2))) > self.threshold:
-                    heard, silent = True, 0.0
-                elif heard:
-                    silent += secs
-                if heard and silent >= silence_secs:
+                loud = float(np.sqrt(np.mean(data**2))) > self.threshold
+                if not heard:
+                    preroll.append(data)
+                    if loud:
+                        heard = True
+                        chunks.extend(preroll)
+                        continue
+                    waited += secs
+                    if max_wait is not None and waited >= max_wait - 1e-6:
+                        break
+                    continue
+                chunks.append(data)
+                spoken += secs
+                silent = 0.0 if loud else silent + secs
+                if silent >= silence_secs - 1e-6 or spoken >= max_secs:  # tolerance: 8 x 0.1 = 0.7999...
                     break
         finally:
             self._recording = False
+        if not chunks:
+            return np.zeros(0, dtype=np.float32)
         return resample(np.concatenate(chunks), self.rate)
 
-    def listen(self) -> str:
-        audio = self.record()
-        segments, _ = self.model.transcribe(audio, language="en", vad_filter=True)
+    def transcribe(self, audio: np.ndarray) -> str:
+        if audio.size == 0:
+            return ""
+        segments, _ = self.model.transcribe(
+            audio, language="en", vad_filter=True, hotwords=self.hotwords, initial_prompt=self.hotwords
+        )
         return " ".join(s.text for s in segments).strip()
+
+    def listen(self) -> str:
+        return self.transcribe(self.record())
+
+    def listen_for_wake(self, wake_word: str = "loki") -> str:
+        """Block until someone says the wake word. Returns any command spoken in the
+        same breath ("Hey LOKI, what time is it?" -> "what time is it"), else ""."""
+        while True:
+            text = self.transcribe(self.record(silence_secs=0.8, max_secs=12.0, max_wait=None))
+            woke, command = match_wake(text, wake_word)
+            if woke:
+                return command
 
     def close(self) -> None:
         if self._stream is not None:
