@@ -64,12 +64,14 @@ class Agent:
         max_steps: int = 8,
         tools: dict[str, Tool] | None = None,
         on_event: EventFn | None = None,
+        memory=None,
     ):
         self.brain = brain
         self.confirm = confirm
         self.max_steps = max_steps
         self.tools = tools if tools is not None else REGISTRY
         self.on_event = on_event or (lambda kind, text: None)
+        self.memory = memory  # a loki.memory.Memory, or None to disable auto-recall
         self.history: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
 
     @property
@@ -92,13 +94,31 @@ class Agent:
                 rest = rest[1:]
         self.history = system + rest
 
+    def recall_context(self, user_text: str) -> str:
+        """Retrieval-augmented generation (RAG): find saved facts related to this
+        request and hand them to the model, so it can use them without being asked."""
+        if self.memory is None:
+            return ""
+        try:
+            facts = self.memory.search(user_text, k=3)
+        except Exception:
+            return ""
+        if not facts:
+            return ""
+        self.on_event("memory", "; ".join(f.text for f in facts))
+        lines = "\n".join(f"- {f.text}" for f in facts)
+        return f"\n\nThings you remember about the user (saved earlier; use them if relevant):\n{lines}"
+
     def ask(self, user_text: str) -> str:
         self.history.append({"role": "user", "content": user_text})
         self.trim_history()
+        # Memories go into this request's system prompt only, not the saved history,
+        # so stale or deleted facts never pile up in the conversation.
+        system = {"role": "system", "content": SYSTEM_PROMPT + self.recall_context(user_text)}
 
         nudged = False
         for _ in range(self.max_steps):
-            reply = self.brain.chat(self.history, self.tool_schemas)
+            reply = self.brain.chat([system] + self.history[1:], self.tool_schemas)
             self.history.append(
                 {
                     "role": "assistant",

@@ -11,6 +11,7 @@ import time
 from .agent import Agent
 from .brain import OllamaBrain
 from .config import settings
+from .tools.remember import get_memory
 
 EXIT_WORDS = {"exit", "quit", "goodbye", "bye loki", "goodbye loki"}
 
@@ -40,7 +41,7 @@ def format_action(args: dict) -> str:
 
 
 def show_event(kind: str, text: str) -> None:
-    prefix = "->" if kind == "tool" else "<-"
+    prefix = {"tool": "->", "result": "<-", "memory": "remembered:"}.get(kind, "..")
     print(f"{DIM}  {prefix} {text}{RESET}")
 
 
@@ -55,6 +56,7 @@ def main() -> None:
         confirm=confirm_in_terminal,
         max_steps=settings.max_steps,
         on_event=show_event,
+        memory=get_memory(),
     )
 
     from .voice.speak import Speaker

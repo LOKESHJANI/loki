@@ -194,3 +194,28 @@ def test_prompt_maps_unread_to_gmail_query():
     from loki.agent import SYSTEM_PROMPT
 
     assert '"is:unread"' in SYSTEM_PROMPT
+
+
+def test_relevant_memories_are_added_to_system_prompt_only(tmp_path):
+    from loki.memory import Memory
+
+    mem = Memory(tmp_path / "m.db")
+    mem.add("The user's manager is Sarah")
+    mem.add("The user drinks tea")
+    events = []
+    brain = FakeBrain([reply("Your manager is Sarah.")])
+    agent = Agent(brain, confirm=lambda *_: True, memory=mem, on_event=lambda k, t: events.append((k, t)))
+    agent.ask("who is my manager?")
+    system_sent = brain.seen[0][0]["content"]
+    assert "- The user's manager is Sarah" in system_sent
+    assert "drinks tea" not in system_sent  # only relevant facts
+    assert "manager is Sarah" not in agent.history[0]["content"]  # saved history stays clean
+    assert ("memory", "The user's manager is Sarah") in events
+
+
+def test_no_memory_means_plain_prompt():
+    from loki.agent import SYSTEM_PROMPT
+
+    brain = FakeBrain([reply("hi")])
+    Agent(brain, confirm=lambda *_: True).ask("hello")
+    assert brain.seen[0][0]["content"] == SYSTEM_PROMPT
