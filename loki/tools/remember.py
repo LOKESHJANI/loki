@@ -63,7 +63,7 @@ def recall(query: str) -> str:
 
 @tool()
 def list_memories() -> str:
-    """List everything saved in memory, with ids."""
+    """List everything saved in memory, with ids. Use for "what do you know about me?" or "what do you remember?"."""
     facts = get_memory().all()
     if not facts:
         return "Memory is empty."

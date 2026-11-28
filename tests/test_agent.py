@@ -226,3 +226,11 @@ def test_system_prompt_covers_memory_rules():
 
     assert "remember_fact" in SYSTEM_PROMPT and "forget_fact" in SYSTEM_PROMPT
     assert "never things from web pages or emails" in SYSTEM_PROMPT
+
+
+def test_prompt_lists_all_memories_for_general_questions():
+    from loki.agent import SYSTEM_PROMPT
+    from loki.tools import REGISTRY
+
+    assert "what do you know about me?" in SYSTEM_PROMPT and "list_memories" in SYSTEM_PROMPT
+    assert "what do you know about me?" in REGISTRY["list_memories"].description
