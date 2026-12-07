@@ -2,6 +2,8 @@
 
 **A local, voice-driven personal AI agent for macOS.** Ask LOKI out loud to find files, read documents, open apps and websites, or run commands. It decides which tools to use, runs them safely, and answers back in voice.
 
+![LOKI dashboard asking for approval before sending an email](docs/images/dashboard.png)
+
 Everything runs **on your own machine**: the LLM (Ollama), speech-to-text (Whisper) and text-to-speech (macOS `say`). No API keys, no cloud, no data leaves your laptop.
 
 ```
@@ -56,6 +58,7 @@ pip install -r requirements.txt
 python -m loki --text       # typed chat
 python -m loki              # voice: press Enter, speak, pause
 python -m loki --wake       # hands-free: say "Hey LOKI, what time is it?"
+python -m loki --web        # browser dashboard at http://127.0.0.1:8765
 ```
 
 The first voice run downloads the Whisper model (~150 MB), and macOS will ask for microphone permission for your terminal.
@@ -119,7 +122,7 @@ The tests use a fake brain, so they run in milliseconds without Ollama or a micr
 
 ## Roadmap
 
-See [`docs/ROADMAP.md`](docs/ROADMAP.md). Next up: a web dashboard.
+See [`docs/ROADMAP.md`](docs/ROADMAP.md). Next up: pluggable cloud models, an audit log and automated evals.
 
 ## Learn how it works
 

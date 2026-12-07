@@ -257,7 +257,30 @@ Design details worth mentioning:
 
 ---
 
+## 13. The web dashboard (`loki/server.py`, `loki/web/index.html`) - Phase 6
+
+**Why a dashboard.** The terminal works, but a browser view shows the agent loop happening: each tool call and result appears live in the Activity panel, and risky actions open an Approve/Deny dialog. That's much easier to follow in a demo.
+
+**Architecture.**
+- **FastAPI** serves one HTML page and one **WebSocket** endpoint. A WebSocket is a connection that stays open, so the server can *push* messages (tool events, approval requests) the moment they happen, instead of the page repeatedly asking "anything new?".
+- Messages are small JSON objects with a `type`: `ask`, `event`, `confirm`, `approve`, `answer`, `status`, `error`. A clear message protocol is what makes the frontend and backend easy to test separately.
+- **Sync agent, async server.** `Agent.ask()` blocks while the model thinks, so it runs in a worker thread (`asyncio.to_thread`). When a dangerous tool needs approval, that thread sends a `confirm` message and waits on a `threading.Event`; the WebSocket reader keeps running and sets the event when your click arrives. No answer within 5 minutes, or closing the tab, counts as **deny** (fail closed).
+- One request at a time per tab; a second one gets a polite "still working".
+
+**Security of a local web server.** "It's only on localhost" isn't enough:
+1. **Bind to 127.0.0.1**, never `0.0.0.0`, so other devices on your Wi-Fi can't connect.
+2. **Check the WebSocket `Origin` header.** Browsers let *any* website open a WebSocket to `ws://127.0.0.1:8765`. Without the check, a malicious page you visit could tell LOKI to read your email. This attack is called **cross-site WebSocket hijacking**. LOKI accepts only its own page's origin and closes everything else with code 1008.
+3. **No HTML injection.** Answers can contain text from web pages and emails, so the page inserts everything with `textContent`, never `innerHTML`.
+4. The auto-generated API docs pages are switched off: nothing to expose.
+
+**Testing.** `tests/test_server.py` runs the real FastAPI app through a test WebSocket with a scripted brain: streaming events, allow and deny flows, rejected origins, and the busy guard. The page was also checked in a headless browser, which caught a real bug: plain `uvicorn` can't do WebSockets; it needs `uvicorn[standard]`.
+
+> **Say it in an interview:** "The dashboard is FastAPI with a WebSocket that streams the agent's tool calls in real time. The agent is synchronous, so it runs in a worker thread, and human approval is a confirm message plus a threading.Event that fails closed on timeout or disconnect. Because a localhost server is reachable from any website through the browser, I bind to 127.0.0.1, validate the WebSocket Origin to stop cross-site WebSocket hijacking, and render all model output as text, not HTML."
+
+---
+
 ## Glossary
+
 
 
 
@@ -279,5 +302,7 @@ Design details worth mentioning:
 | Cosine similarity | How closely two vectors point the same way; used to compare embeddings |
 | Wake word | A phrase that makes an always-listening assistant start paying attention |
 | Pre-roll | A little audio kept from just before speech is detected, so the start isn't cut off |
+| WebSocket | A connection that stays open so server and browser can both send messages any time |
+| CSWSH | Cross-site WebSocket hijacking: a malicious site connecting to a local WebSocket through your browser |
 | SSRF | Server-side request forgery; tricking a program into requesting internal addresses |
 | Token | A chunk of text (~4 characters) the model reads; context windows are measured in tokens |
