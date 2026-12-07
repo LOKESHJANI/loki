@@ -234,3 +234,25 @@ def test_prompt_lists_all_memories_for_general_questions():
 
     assert "what do you know about me?" in SYSTEM_PROMPT and "list_memories" in SYSTEM_PROMPT
     assert "what do you know about me?" in REGISTRY["list_memories"].description
+
+
+def test_tool_calls_and_results_share_an_id():
+    brain = FakeBrain([reply(calls=[{"name": "get_datetime", "arguments": {}}]), reply("done")])
+    agent = Agent(brain, confirm=lambda *_: True)
+    agent.ask("time")
+    call = agent.history[-3]["tool_calls"][0]
+    result = agent.history[-2]
+    assert call["id"].startswith("call_") and result["tool_call_id"] == call["id"]
+
+
+def test_ollama_format_drops_ids():
+    from loki.brain import OllamaBrain
+
+    msgs = [
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "function": {"name": "f", "arguments": {}}}]},
+        {"role": "tool", "content": "r", "tool_name": "f", "tool_call_id": "c1"},
+    ]
+    out = OllamaBrain.to_ollama(msgs)
+    assert out[0]["tool_calls"] == [{"function": {"name": "f", "arguments": {}}}]
+    assert "tool_call_id" not in out[1]
+    assert msgs[1]["tool_call_id"] == "c1"  # original history untouched

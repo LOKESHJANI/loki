@@ -18,6 +18,7 @@ This is often called the ReAct pattern (Reason + Act).
 """
 from __future__ import annotations
 
+import uuid
 from typing import Callable
 
 from .brain import Brain
@@ -120,12 +121,16 @@ class Agent:
         nudged = False
         for _ in range(self.max_steps):
             reply = self.brain.chat([system] + self.history[1:], self.tool_schemas)
+            # Every call gets an id so its result can be matched to it later.
+            # Claude and OpenAI require this; Ollama ignores it.
+            for call in reply["tool_calls"]:
+                call.setdefault("id", f"call_{uuid.uuid4().hex[:12]}")
             self.history.append(
                 {
                     "role": "assistant",
                     "content": reply["content"],
                     "tool_calls": [
-                        {"function": {"name": c["name"], "arguments": c["arguments"]}}
+                        {"id": c["id"], "function": {"name": c["name"], "arguments": c["arguments"]}}
                         for c in reply["tool_calls"]
                     ],
                 }
@@ -147,7 +152,9 @@ class Agent:
                 self.on_event("tool", f"{call['name']}({call['arguments']})")
                 result = self.run_tool(call["name"], call["arguments"])
                 self.on_event("result", result[:200])
-                self.history.append({"role": "tool", "content": result, "tool_name": call["name"]})
+                self.history.append(
+                    {"role": "tool", "content": result, "tool_name": call["name"], "tool_call_id": call["id"]}
+                )
 
         return "Sorry, that took more steps than I'm allowed. Try breaking it into smaller requests."
 

@@ -61,7 +61,19 @@ class OllamaBrain:
         # Unload the model from RAM this long after the last reply (matters on 8 GB Macs).
         self.keep_alive = keep_alive
 
+    @staticmethod
+    def to_ollama(messages: list[dict]) -> list[dict]:
+        """Ollama's message format has no tool-call ids, so strip them."""
+        out = []
+        for m in messages:
+            m = {k: v for k, v in m.items() if k != "tool_call_id"}
+            if m.get("tool_calls"):
+                m["tool_calls"] = [{"function": c["function"]} for c in m["tool_calls"]]
+            out.append(m)
+        return out
+
     def chat(self, messages: list[dict], tools: list[dict]) -> dict:
+        messages = self.to_ollama(messages)
         response = self.client.chat(
             model=self.model, messages=messages, tools=tools, options=self.options, keep_alive=self.keep_alive
         )
