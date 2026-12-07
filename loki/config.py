@@ -44,6 +44,11 @@ class Settings:
     # How long Ollama keeps the model in RAM after a reply ("2m", "30s", "0" = unload immediately).
     keep_alive: str = field(default_factory=lambda: os.getenv("LOKI_KEEP_ALIVE", "2m"))
 
+    # Which brain to use: "ollama" (local, free, default), "claude" or "openai".
+    brain: str = field(default_factory=lambda: os.getenv("LOKI_BRAIN", "ollama").strip().lower())
+    claude_model: str = field(default_factory=lambda: os.getenv("LOKI_CLAUDE_MODEL", "claude-haiku-5-5"))
+    openai_model: str = field(default_factory=lambda: os.getenv("LOKI_OPENAI_MODEL", "gpt-4.1-mini"))
+
     # Sandbox: LOKI may only touch files inside these folders.
     allowed_dirs: list[Path] = field(
         default_factory=lambda: _paths("LOKI_ALLOWED_DIRS", ["~/Documents", "~/Desktop", "~/Downloads"])

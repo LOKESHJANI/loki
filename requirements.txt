@@ -7,6 +7,8 @@ trafilatura>=2.0     # extract readable text from web pages
 httpx>=0.27          # HTTP client for fetching pages
 google-api-python-client>=2.100  # Gmail API
 google-auth-oauthlib>=1.2          # "Sign in with Google" flow
+anthropic>=0.40                    # optional: Claude brain (LOKI_BRAIN=claude)
+openai>=1.40                       # optional: OpenAI brain (LOKI_BRAIN=openai)
 fastapi>=0.110                     # web dashboard API + WebSocket
 uvicorn[standard]>=0.29            # runs the dashboard server ([standard] adds WebSocket support)
 pytest>=8            # tests

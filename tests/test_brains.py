@@ -105,3 +105,35 @@ def test_openai_tool_call_reply_parses_json_arguments():
         {"id": "call_9", "name": "web_search", "arguments": {"query": "news"}},
         {"id": "call_10", "name": "get_datetime", "arguments": {}},
     ]
+
+
+def _settings(**kw):
+    from loki.config import Settings
+
+    s = Settings()
+    for k, v in kw.items():
+        setattr(s, k, v)
+    return s
+
+
+def test_factory_picks_each_brain(monkeypatch):
+    import pytest
+
+    from loki import brain as b
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    assert isinstance(b.make_brain(_settings(brain="claude")), b.ClaudeBrain)
+    assert isinstance(b.make_brain(_settings(brain="openai")), b.OpenAIBrain)
+    with pytest.raises(b.BrainConfigError, match="Unknown"):
+        b.make_brain(_settings(brain="skynet"))
+
+
+def test_factory_explains_missing_api_key(monkeypatch):
+    import pytest
+
+    from loki import brain as b
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(b.BrainConfigError, match="ANTHROPIC_API_KEY"):
+        b.make_brain(_settings(brain="claude"))

@@ -208,3 +208,35 @@ class OpenAIBrain:
                 args = {}
             calls.append({"id": c.id, "name": c.function.name, "arguments": args if isinstance(args, dict) else {}})
         return {"content": msg.content or "", "tool_calls": calls}
+
+
+class BrainConfigError(Exception):
+    """The chosen brain can't start (unknown name or missing API key)."""
+
+
+CLOUD_KEYS = {"claude": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
+
+
+def describe_brain(settings) -> str:
+    return {
+        "ollama": f"Ollama {settings.model} (local)",
+        "claude": f"Claude {settings.claude_model} (cloud)",
+        "openai": f"OpenAI {settings.openai_model} (cloud)",
+    }.get(settings.brain, settings.brain)
+
+
+def make_brain(settings) -> Brain:
+    """Factory: build the brain named by LOKI_BRAIN. Nothing else in LOKI changes."""
+    import os
+
+    if settings.brain in CLOUD_KEYS and not os.getenv(CLOUD_KEYS[settings.brain]):
+        raise BrainConfigError(
+            f"LOKI_BRAIN={settings.brain} needs {CLOUD_KEYS[settings.brain]} in your .env file."
+        )
+    if settings.brain == "ollama":
+        return OllamaBrain(settings.model, settings.ollama_host, keep_alive=settings.keep_alive)
+    if settings.brain == "claude":
+        return ClaudeBrain(settings.claude_model)
+    if settings.brain == "openai":
+        return OpenAIBrain(settings.openai_model)
+    raise BrainConfigError(f"Unknown LOKI_BRAIN '{settings.brain}'. Use ollama, claude or openai.")

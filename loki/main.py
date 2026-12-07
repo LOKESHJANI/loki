@@ -9,7 +9,7 @@ import argparse
 import time
 
 from .agent import Agent
-from .brain import OllamaBrain
+from .brain import BrainConfigError, describe_brain, make_brain
 from .config import settings
 from .tools.remember import get_memory
 
@@ -78,8 +78,13 @@ def main() -> None:
         serve(settings.web_port)
         return
 
+    try:
+        brain = make_brain(settings)
+    except BrainConfigError as e:
+        raise SystemExit(f"{YELLOW}{e}{RESET}")
+
     agent = Agent(
-        brain=OllamaBrain(settings.model, settings.ollama_host, keep_alive=settings.keep_alive),
+        brain=brain,
         confirm=confirm_in_terminal,
         max_steps=settings.max_steps,
         on_event=show_event,
@@ -96,7 +101,10 @@ def main() -> None:
         print(f"{DIM}Loading speech model ({settings.whisper_model})...{RESET}")
         listener = Listener(settings.whisper_model, device=settings.whisper_device, hotwords=settings.wake_word.upper())
 
-    print(f"{CYAN}LOKI online.{RESET} Model: {settings.model}. Say or type 'goodbye' to exit.")
+    print(f"{CYAN}LOKI online.{RESET} Brain: {describe_brain(settings)}. Say or type 'goodbye' to exit.")
+    if settings.brain != "ollama":
+        print(f"{YELLOW}Cloud brain: what you say, and any files, pages or emails LOKI reads, are sent to "
+              f"{'Anthropic' if settings.brain == 'claude' else 'OpenAI'}.{RESET}")
     if args.wake:
         print(f"{DIM}Hands-free mode: say 'Hey {settings.wake_word.upper()}'. Ctrl+C to quit.{RESET}")
     print()

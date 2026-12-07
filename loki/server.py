@@ -44,12 +44,12 @@ AgentFactory = Callable[..., Agent]  # called with confirm=..., on_event=...
 
 
 def default_agent_factory(confirm, on_event) -> Agent:
-    from .brain import OllamaBrain
+    from .brain import make_brain
     from .config import settings
     from .tools.remember import get_memory
 
     return Agent(
-        brain=OllamaBrain(settings.model, settings.ollama_host, keep_alive=settings.keep_alive),
+        brain=make_brain(settings),
         confirm=confirm,
         max_steps=settings.max_steps,
         on_event=on_event,
@@ -144,8 +144,15 @@ def serve(port: int, open_browser: bool = True) -> None:
 
     import uvicorn
 
+    from .brain import BrainConfigError, describe_brain, make_brain
+    from .config import settings
+
+    try:
+        make_brain(settings)  # fail fast on a missing API key, before opening the browser
+    except BrainConfigError as e:
+        raise SystemExit(str(e))
     url = f"http://127.0.0.1:{port}"
-    print(f"LOKI dashboard: {url}  (Ctrl+C to stop)")
+    print(f"LOKI dashboard: {url}  (Ctrl+C to stop). Brain: {describe_brain(settings)}")
     if open_browser:
         threading.Timer(1.0, webbrowser.open, args=[url]).start()
     uvicorn.run(create_app(port=port), host="127.0.0.1", port=port, log_level="warning")
