@@ -1,0 +1,69 @@
+"""Adapter tests: fake SDK clients record the request and return canned replies,
+so no API keys or network are needed."""
+from types import SimpleNamespace as NS
+
+from loki.brain import ClaudeBrain
+
+HISTORY = [
+    {"role": "system", "content": "You are LOKI."},
+    {"role": "user", "content": "time and weather?"},
+    {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+            {"id": "c1", "function": {"name": "get_datetime", "arguments": {}}},
+            {"id": "c2", "function": {"name": "web_search", "arguments": {"query": "weather"}}},
+        ],
+    },
+    {"role": "tool", "content": "10 AM", "tool_name": "get_datetime", "tool_call_id": "c1"},
+    {"role": "tool", "content": "Sunny", "tool_name": "web_search", "tool_call_id": "c2"},
+]
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_datetime",
+            "description": "Get the time.",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    }
+]
+
+
+class FakeAnthropic:
+    def __init__(self, content):
+        self.sent = None
+        outer = self
+
+        class Messages:
+            def create(self, **kwargs):
+                outer.sent = kwargs
+                return NS(content=content)
+
+        self.messages = Messages()
+
+
+def test_claude_request_format():
+    fake = FakeAnthropic([NS(type="text", text="It's 10 AM and sunny.")])
+    out = ClaudeBrain("claude-x", client=fake).chat(HISTORY, TOOLS)
+    assert out == {"content": "It's 10 AM and sunny.", "tool_calls": []}
+    sent = fake.sent
+    assert sent["system"] == "You are LOKI."
+    assert [m["role"] for m in sent["messages"]] == ["user", "assistant", "user"]
+    uses = sent["messages"][1]["content"]
+    assert [b["type"] for b in uses] == ["tool_use", "tool_use"] and uses[1]["input"] == {"query": "weather"}
+    results = sent["messages"][2]["content"]  # both results merged into one user message
+    assert [(r["tool_use_id"], r["content"]) for r in results] == [("c1", "10 AM"), ("c2", "Sunny")]
+    assert sent["tools"][0] == {
+        "name": "get_datetime",
+        "description": "Get the time.",
+        "input_schema": {"type": "object", "properties": {}, "required": []},
+    }
+
+
+def test_claude_tool_use_reply_is_normalised():
+    fake = FakeAnthropic(
+        [NS(type="text", text="Checking."), NS(type="tool_use", id="tu_1", name="get_datetime", input={})]
+    )
+    out = ClaudeBrain("claude-x", client=fake).chat(HISTORY[:2], TOOLS)
+    assert out == {"content": "Checking.", "tool_calls": [{"id": "tu_1", "name": "get_datetime", "arguments": {}}]}

@@ -89,3 +89,67 @@ class OllamaBrain:
             if calls:
                 content = ""  # it was a tool call, not an answer
         return {"content": content, "tool_calls": calls}
+
+
+class ClaudeBrain:
+    """Anthropic's Claude via its official SDK. Needs ANTHROPIC_API_KEY.
+
+    Claude's format differs from Ollama's:
+    - the system prompt is a separate parameter, not a message;
+    - a tool call is a "tool_use" content block with an id;
+    - tool results go back in a *user* message as "tool_result" blocks, and
+      several results in a row must share one message.
+    """
+
+    def __init__(self, model: str, max_tokens: int = 1024, timeout: float = 120.0, client=None):
+        if client is None:
+            import anthropic
+
+            client = anthropic.Anthropic(timeout=timeout)  # reads ANTHROPIC_API_KEY
+        self.client = client
+        self.model = model
+        self.max_tokens = max_tokens
+
+    @staticmethod
+    def to_claude(messages: list[dict]) -> tuple[str, list[dict]]:
+        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+        out: list[dict] = []
+        for m in messages:
+            if m["role"] == "system":
+                continue
+            if m["role"] == "user":
+                out.append({"role": "user", "content": m["content"]})
+            elif m["role"] == "assistant":
+                blocks = [{"type": "text", "text": m["content"]}] if m.get("content") else []
+                for c in m.get("tool_calls") or []:
+                    blocks.append(
+                        {"type": "tool_use", "id": c["id"], "name": c["function"]["name"], "input": c["function"]["arguments"]}
+                    )
+                out.append({"role": "assistant", "content": blocks or [{"type": "text", "text": "(no reply)"}]})
+            elif m["role"] == "tool":
+                block = {"type": "tool_result", "tool_use_id": m["tool_call_id"], "content": m["content"]}
+                if out and out[-1]["role"] == "user" and isinstance(out[-1]["content"], list):
+                    out[-1]["content"].append(block)  # merge consecutive results
+                else:
+                    out.append({"role": "user", "content": [block]})
+        return system, out
+
+    @staticmethod
+    def to_claude_tools(tools: list[dict]) -> list[dict]:
+        return [
+            {"name": t["function"]["name"], "description": t["function"]["description"], "input_schema": t["function"]["parameters"]}
+            for t in tools
+        ]
+
+    def chat(self, messages: list[dict], tools: list[dict]) -> dict:
+        system, msgs = self.to_claude(messages)
+        response = self.client.messages.create(
+            model=self.model, max_tokens=self.max_tokens, system=system, messages=msgs, tools=self.to_claude_tools(tools)
+        )
+        text, calls = [], []
+        for block in response.content:
+            if block.type == "text":
+                text.append(block.text)
+            elif block.type == "tool_use":
+                calls.append({"id": block.id, "name": block.name, "arguments": dict(block.input or {})})
+        return {"content": "".join(text), "tool_calls": calls}
