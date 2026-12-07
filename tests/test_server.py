@@ -117,3 +117,16 @@ def test_second_request_while_busy_is_refused():
         gate.set()
         answer, _ = receive_until(ws, "answer")
         assert answer["text"] == "finally"
+
+
+def test_main_web_flag_starts_dashboard(monkeypatch):
+    import sys
+
+    from loki import main as main_mod
+    from loki import server
+
+    started = []
+    monkeypatch.setattr(server, "serve", lambda port: started.append(port))
+    monkeypatch.setattr(sys, "argv", ["loki", "--web"])
+    main_mod.main()
+    assert started == [main_mod.settings.web_port]

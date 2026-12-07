@@ -13,6 +13,17 @@
       "envFile": "${workspaceFolder}/.env"
     },
     {
+      "name": "LOKI: web dashboard",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "loki",
+      "args": [
+        "--web"
+      ],
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}/.env"
+    },
+    {
       "name": "LOKI: voice mode",
       "type": "debugpy",
       "request": "launch",

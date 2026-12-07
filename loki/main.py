@@ -67,10 +67,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="LOKI personal AI agent")
     parser.add_argument("--text", action="store_true", help="type instead of using the microphone")
     parser.add_argument("--quiet", action="store_true", help="don't speak replies aloud")
+    parser.add_argument("--web", action="store_true", help="open the browser dashboard instead of the terminal")
     parser.add_argument("--wake", action="store_true", help=f"hands-free: say 'Hey {settings.wake_word.upper()}' to talk")
     args = parser.parse_args()
     if args.wake and args.text:
         parser.error("--wake needs the microphone; don't combine it with --text")
+    if args.web:
+        from .server import serve
+
+        serve(settings.web_port)
+        return
 
     agent = Agent(
         brain=OllamaBrain(settings.model, settings.ollama_host, keep_alive=settings.keep_alive),
