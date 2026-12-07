@@ -69,6 +69,9 @@ class Settings:
     )
     embed_model: str = field(default_factory=lambda: os.getenv("LOKI_EMBED_MODEL", "nomic-embed-text"))
 
+    # Web dashboard (Phase 6). Bound to this computer only.
+    web_port: int = field(default_factory=lambda: int(os.getenv("LOKI_WEB_PORT", "8765")))
+
     # Agent loop guard: max think->act cycles per request.
     max_steps: int = field(default_factory=lambda: int(os.getenv("LOKI_MAX_STEPS", "8")))
 
