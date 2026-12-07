@@ -4,7 +4,7 @@
 
 ![LOKI dashboard asking for approval before sending an email](docs/images/dashboard.png)
 
-Everything runs **on your own machine**: the LLM (Ollama), speech-to-text (Whisper) and text-to-speech (macOS `say`). No API keys, no cloud, no data leaves your laptop.
+By default everything runs **on your own machine**: the LLM (Ollama), speech-to-text (Whisper) and text-to-speech (macOS `say`). No API keys, no cloud, no data leaves your laptop. Optionally, set `LOKI_BRAIN=claude` or `LOKI_BRAIN=openai` to use a cloud model instead.
 
 ```
 you:  "Find my resume in Documents and tell me when I last updated it"
@@ -34,7 +34,7 @@ loki: I found Bharath_Resume_2026.pdf in your Documents folder.
 
 | Module | Job |
 |---|---|
-| `loki/brain.py` | Adapter around the LLM; swap Ollama for Claude/OpenAI without touching anything else |
+| `loki/brain.py` | Adapters for Ollama, Claude and OpenAI, chosen with `LOKI_BRAIN`; nothing else changes |
 | `loki/agent.py` | The think → act → observe loop, with a step limit and error handling |
 | `loki/tools/` | Python functions the LLM may call; JSON schemas are generated from type hints + docstrings |
 | `loki/safety.py` | Folder sandbox, plus confirmation before any `dangerous=True` tool |
@@ -122,7 +122,7 @@ The tests use a fake brain, so they run in milliseconds without Ollama or a micr
 
 ## Roadmap
 
-See [`docs/ROADMAP.md`](docs/ROADMAP.md). Next up: pluggable cloud models, an audit log and automated evals.
+See [`docs/ROADMAP.md`](docs/ROADMAP.md). Next up: an audit log and automated evals.
 
 ## Learn how it works
 

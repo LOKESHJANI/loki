@@ -279,7 +279,38 @@ Design details worth mentioning:
 
 ---
 
+## 14. Swappable brains: Ollama, Claude or OpenAI (`loki/brain.py`) - Phase 7
+
+**The payoff of the adapter pattern.** Since Phase 1, the agent has only known one thing about its brain: `chat(messages, tools)` returns `{"content", "tool_calls"}`. Adding Claude and OpenAI meant writing two new classes and a small factory, `make_brain()`. The agent loop, tools, memory, voice and dashboard didn't change at all. Switching is one line in `.env`:
+
+```
+LOKI_BRAIN=ollama   # or claude, or openai
+```
+
+**Same idea, three formats.** Each provider describes tool use differently, and the adapter translates:
+
+| | Ollama | Claude | OpenAI |
+|---|---|---|---|
+| System prompt | a message | a separate `system` parameter | a message |
+| Tool call | `tool_calls[].function` | a `tool_use` content block | `tool_calls[]` with arguments as a **JSON string** |
+| Tool result | `role: "tool"` | a `tool_result` block inside a **user** message | `role: "tool"` with `tool_call_id` |
+| Call ids | none | required | required |
+
+That's why the agent now gives every call an id and stores it on its result: the cloud APIs use it to match each result to its request. The Ollama adapter just strips the ids.
+
+**The trade-offs, which is the interview answer:**
+- **Ollama (local):** free and private, nothing leaves the Mac, but a 3B model is weaker at picking tools and slower on 8 GB of RAM.
+- **Cloud (Claude/OpenAI):** much better at tool use and multi-step tasks, but paid per use, needs internet, and **your data leaves the machine**: messages plus any files, web pages and emails LOKI reads. LOKI prints that warning at startup when a cloud brain is chosen.
+- API keys live in `.env`, which is git-ignored. A missing key fails at startup with a clear message instead of mid-conversation.
+
+**Testing without keys.** `tests/test_brains.py` passes fake SDK clients into each adapter and checks the exact request sent (roles, blocks, ids, JSON arguments) and how replies are normalised. That catches format mistakes for free, without calling a paid API.
+
+> **Say it in an interview:** "The LLM is behind an adapter interface, so I added Claude and OpenAI backends by writing two classes and a factory; nothing else changed. Each adapter translates between my internal message format and the provider's tool-calling format, including call ids and where tool results go. Local Ollama is the default for privacy and cost, and the cloud brains are an explicit opt-in that warns you data will leave the machine."
+
+---
+
 ## Glossary
+
 
 
 
@@ -304,5 +335,7 @@ Design details worth mentioning:
 | Pre-roll | A little audio kept from just before speech is detected, so the start isn't cut off |
 | WebSocket | A connection that stays open so server and browser can both send messages any time |
 | CSWSH | Cross-site WebSocket hijacking: a malicious site connecting to a local WebSocket through your browser |
+| Adapter pattern | Wrapping different implementations behind one interface so the rest of the code doesn't care which is used |
+| Factory | A function that decides which class to build, e.g. `make_brain()` from a setting |
 | SSRF | Server-side request forgery; tricking a program into requesting internal addresses |
 | Token | A chunk of text (~4 characters) the model reads; context windows are measured in tokens |
