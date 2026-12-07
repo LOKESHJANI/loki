@@ -153,3 +153,58 @@ class ClaudeBrain:
             elif block.type == "tool_use":
                 calls.append({"id": block.id, "name": block.name, "arguments": dict(block.input or {})})
         return {"content": "".join(text), "tool_calls": calls}
+
+
+class OpenAIBrain:
+    """OpenAI's Chat Completions API. Needs OPENAI_API_KEY.
+
+    Closest to Ollama's format, except tool calls carry ids and their
+    arguments travel as a JSON *string*, which we parse back into a dict.
+    """
+
+    def __init__(self, model: str, timeout: float = 120.0, client=None):
+        if client is None:
+            import openai
+
+            client = openai.OpenAI(timeout=timeout)  # reads OPENAI_API_KEY
+        self.client = client
+        self.model = model
+
+    @staticmethod
+    def to_openai(messages: list[dict]) -> list[dict]:
+        out = []
+        for m in messages:
+            if m["role"] == "assistant" and m.get("tool_calls"):
+                out.append(
+                    {
+                        "role": "assistant",
+                        "content": m.get("content") or None,
+                        "tool_calls": [
+                            {
+                                "id": c["id"],
+                                "type": "function",
+                                "function": {"name": c["function"]["name"], "arguments": json.dumps(c["function"]["arguments"])},
+                            }
+                            for c in m["tool_calls"]
+                        ],
+                    }
+                )
+            elif m["role"] == "tool":
+                out.append({"role": "tool", "tool_call_id": m["tool_call_id"], "content": m["content"]})
+            else:
+                out.append({"role": m["role"], "content": m.get("content", "")})
+        return out
+
+    def chat(self, messages: list[dict], tools: list[dict]) -> dict:
+        response = self.client.chat.completions.create(
+            model=self.model, messages=self.to_openai(messages), tools=tools or None
+        )
+        msg = response.choices[0].message
+        calls = []
+        for c in msg.tool_calls or []:
+            try:
+                args = json.loads(c.function.arguments or "{}")
+            except json.JSONDecodeError:
+                args = {}
+            calls.append({"id": c.id, "name": c.function.name, "arguments": args if isinstance(args, dict) else {}})
+        return {"content": msg.content or "", "tool_calls": calls}

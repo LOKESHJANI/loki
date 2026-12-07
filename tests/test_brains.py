@@ -67,3 +67,41 @@ def test_claude_tool_use_reply_is_normalised():
     )
     out = ClaudeBrain("claude-x", client=fake).chat(HISTORY[:2], TOOLS)
     assert out == {"content": "Checking.", "tool_calls": [{"id": "tu_1", "name": "get_datetime", "arguments": {}}]}
+
+
+class FakeOpenAI:
+    def __init__(self, message):
+        self.sent = None
+        outer = self
+
+        class Completions:
+            def create(self, **kwargs):
+                outer.sent = kwargs
+                return NS(choices=[NS(message=message)])
+
+        self.chat = NS(completions=Completions())
+
+
+def test_openai_request_format():
+    from loki.brain import OpenAIBrain
+
+    fake = FakeOpenAI(NS(content="Done.", tool_calls=None))
+    assert OpenAIBrain("gpt-x", client=fake).chat(HISTORY, TOOLS) == {"content": "Done.", "tool_calls": []}
+    msgs = fake.sent["messages"]
+    assert msgs[0] == {"role": "system", "content": "You are LOKI."}
+    call = msgs[2]["tool_calls"][1]
+    assert call == {"id": "c2", "type": "function", "function": {"name": "web_search", "arguments": '{"query": "weather"}'}}
+    assert msgs[3] == {"role": "tool", "tool_call_id": "c1", "content": "10 AM"}
+    assert fake.sent["tools"] == TOOLS  # OpenAI uses the same schema shape as Ollama
+
+
+def test_openai_tool_call_reply_parses_json_arguments():
+    from loki.brain import OpenAIBrain
+
+    calls = [NS(id="call_9", function=NS(name="web_search", arguments='{"query": "news"}')),
+             NS(id="call_10", function=NS(name="get_datetime", arguments="not json"))]
+    out = OpenAIBrain("gpt-x", client=FakeOpenAI(NS(content=None, tool_calls=calls))).chat(HISTORY[:2], TOOLS)
+    assert out["tool_calls"] == [
+        {"id": "call_9", "name": "web_search", "arguments": {"query": "news"}},
+        {"id": "call_10", "name": "get_datetime", "arguments": {}},
+    ]
